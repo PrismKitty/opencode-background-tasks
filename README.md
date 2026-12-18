@@ -9,7 +9,7 @@
 
 > A sidebar list of the background shells and subagents still running in an [OpenCode](https://opencode.ai) v2 session.
 
-An agent can send a long build, a test run or a subagent to the background and carry on talking. Twenty messages later, nothing on screen says the build is still going. This plugin adds a **Background** list to the session sidebar, with a live timer on each task and a `✓` or `✗` when it ends. Click a subagent to open its session, or click a shell to follow its output beside the chat.
+An agent can send a long build, a test run or a subagent to the background and carry on talking. Twenty messages later, nothing on screen says the build is still going. This plugin adds a **Background** list to the session sidebar, with a live timer on each task and a `✔` or `✕` when it ends. Click a subagent to open its session, or click a shell to follow its output beside the chat.
 
 ![An agent starts two background shells and a subagent. The sidebar times each one and shows the subagent's current step. Clicking the subagent opens its session, and clicking the build opens its output beside the chat. Each task is then marked done or failed](https://raw.githubusercontent.com/PrismKitty/opencode-background-tasks/main/docs/readme/demo.gif)
 
@@ -40,9 +40,9 @@ To update, run `opencode plugin update opencode-background-tasks`.
 - Opens a subagent's session when you click its row. `esc` or `up` takes you back to the parent session
 - Opens a panel beside the chat when you click a shell's row, following the shell's output as it arrives. Colour codes are dropped, and a progress bar redrawn on one line shows its latest state. `↑`/`↓`, `page up`/`page down`, `home` and `end` scroll the output, and `esc` closes the panel
 - Counts up each task's running time once a second
-- Marks a finished task `✓`, or `✗` for a non-zero exit, a kill, a timeout or a failed subagent. A finished task keeps its final time and stays on the list for 10 seconds
+- Marks a running task `◉` and a finished one `✔`, or `✕` for a non-zero exit, a kill, a timeout or a failed subagent. A finished task keeps its final time and stays on the list for 10 seconds
 - Hides the whole list when no task is running or recently finished
-- Counts the running tasks in the heading, as in `Background · 2 running`
+- Counts the running tasks at the right of the heading, as in `2 running`
 
 ## How it knows
 

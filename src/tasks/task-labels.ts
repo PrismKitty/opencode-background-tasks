@@ -26,7 +26,7 @@ export const durationLabel = (milliseconds: number): string => {
   return `${seconds}s`;
 };
 
-export const headingLabel = (tasks: readonly Pick<BackgroundTask, 'state'>[]): string => {
+export const runningLabel = (tasks: readonly Pick<BackgroundTask, 'state'>[]): string => {
   const runningCount = tasks.filter((task) => task.state === 'running').length;
-  return runningCount === 0 ? 'Background' : `Background · ${runningCount} running`;
+  return runningCount === 0 ? '' : `${runningCount} running`;
 };

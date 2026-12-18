@@ -20,13 +20,13 @@ interface DetailLineProps {
 }
 
 const STATE_MARKS: Record<BackgroundTask['state'], { symbol: string; feedback: 'warning' | 'success' | 'error' }> = {
-  running: { symbol: '•', feedback: 'warning' },
-  succeeded: { symbol: '✓', feedback: 'success' },
-  failed: { symbol: '✗', feedback: 'error' },
+  running: { symbol: '◉', feedback: 'warning' },
+  succeeded: { symbol: '✔', feedback: 'success' },
+  failed: { symbol: '✕', feedback: 'error' },
 };
 
 export const DetailLine = (props: DetailLineProps) => (
-  <box paddingLeft={4}>
+  <box paddingLeft={2}>
     <text wrapMode="none" truncate fg={props.color}>
       {props.text}
     </text>
@@ -52,13 +52,15 @@ export const TaskRow = (props: TaskRowProps) => {
   return (
     <box
       flexDirection="column"
-      backgroundColor={isHovered() ? theme.background.raised.high : undefined}
+      backgroundColor={isHovered() ? theme.background.raised.max : undefined}
       onMouseOver={() => setHovered(props.onOpen !== undefined)}
       onMouseOut={() => setHovered(false)}
       onMouseUp={open}
     >
       <box flexDirection="row" gap={1}>
-        <text flexShrink={0} fg={theme.text.feedback[mark().feedback].base}>{`[${mark().symbol}]`}</text>
+        <text flexShrink={0} fg={theme.text.feedback[mark().feedback].base}>
+          {mark().symbol}
+        </text>
         <text flexGrow={1} flexShrink={1} wrapMode="word" fg={labelColor()}>
           {taskTitle(props.task)}
         </text>

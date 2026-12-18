@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { durationLabel, headingLabel, taskTitle } from '#src/tasks/task-labels.ts';
+import { durationLabel, runningLabel, taskTitle } from '#src/tasks/task-labels.ts';
 
 describe('durationLabel', () => {
   it('shows seconds, then minutes and seconds, then hours and minutes', () => {
@@ -14,13 +14,10 @@ describe('durationLabel', () => {
   });
 });
 
-describe('headingLabel', () => {
-  it('counts running tasks, and drops the count once none are running', () => {
-    assert.equal(
-      headingLabel([{ state: 'running' }, { state: 'running' }, { state: 'succeeded' }]),
-      'Background · 2 running',
-    );
-    assert.equal(headingLabel([{ state: 'failed' }]), 'Background');
+describe('runningLabel', () => {
+  it('counts running tasks, and is empty once none are running', () => {
+    assert.equal(runningLabel([{ state: 'running' }, { state: 'running' }, { state: 'succeeded' }]), '2 running');
+    assert.equal(runningLabel([{ state: 'failed' }]), '');
   });
 });
 
