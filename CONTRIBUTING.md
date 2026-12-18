@@ -8,19 +8,19 @@ The repo carries a `shell.nix` with Node 24, pnpm and the demo tools. `pnpm chec
 
 `src/` is layered, and each layer imports only from the ones below it:
 
-| Layer        | Holds                                                                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tui.tsx`    | The plugin entry point, which adds the sidebar list and the shell panel                                                                                                                            |
-| `ui/`        | The Solid components and the hooks they share. `task-list.tsx` is the sidebar list, `shell-panel.tsx` the panel, and the `use-` files hold the clock, the live task lookups and the output polling |
-| `subagents/` | What a running subagent is doing now, and the step, model and cost lines shown under it                                                                                                            |
-| `shells/`    | Keeping a shell's output under the panel's limit and cleaning it up to read                                                                                                                        |
-| `tasks/`     | Finding background tasks in the session history, whether each one is done, and the titles, durations and heading shown for them                                                                    |
+| Layer        | Holds                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tui.tsx`    | The plugin entry point, which adds the sidebar list and the shell panel                                                                                                                                                                                 |
+| `ui/`        | The Solid components and the hooks they share. `task-list.tsx` is the sidebar list, `sidebar-card.tsx` the card and dividers it sits in, `shell-panel.tsx` the panel, and the `use-` files hold the clock, the live task lookups and the output polling |
+| `subagents/` | What a running subagent is doing now, and the step, model and cost lines shown under it                                                                                                                                                                 |
+| `shells/`    | Keeping a shell's output under the panel's limit and cleaning it up to read                                                                                                                                                                             |
+| `tasks/`     | Finding background tasks in the session history, whether each one is done, and the titles, durations and heading shown for them                                                                                                                         |
 
 `subagents/` and `shells/` never import each other. Everything outside `ui/` and `tui.tsx` is plain functions that import nothing from the screen, so the tests run them under plain Node, and `test/` mirrors their folders. `.dependency-cruiser.cjs` states these rules, and `pnpm check` fails on an import that breaks one.
 
 ## Running it
 
-`pnpm dev` starts OpenCode with this checkout as its only TUI plugin, in a throwaway config directory, so your own `cli.json` is never touched.
+`pnpm dev` builds the plugin, then starts OpenCode with this checkout as its only TUI plugin, in a throwaway config directory, so your own `cli.json` is never touched. OpenCode loads the build rather than `src/`, so run `pnpm dev` again to pick up a change.
 
 ## The npm build
 

@@ -5,10 +5,10 @@ const README_SUMMARY = 'my-project is a small shop front that sells houseplants.
 
 /**
  * OpenCode tells the agent a background task ended with a user message such as
- * <shell id="..." state="completed" command="./build.sh">
+ * <background-result kind="shell" id="..." state="completed" command="./build.sh">
  */
 const FINISH_REPLIES: { notice: string; text: string }[] = [
-  { notice: '<subagent ', text: `The README summary is back: ${README_SUMMARY}` },
+  { notice: 'kind="subagent"', text: `The README summary is back: ${README_SUMMARY}` },
   { notice: 'command="./build.sh"', text: 'The build passed.' },
   { notice: 'command="./test.sh"', text: 'The tests failed, with 2 failing tests. Want me to look into them?' },
 ];

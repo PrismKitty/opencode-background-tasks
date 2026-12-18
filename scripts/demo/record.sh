@@ -15,8 +15,9 @@ home=${work}/run-$(date +%s)
 project=${home}/projects/my-project
 columns=150
 rows=34
-running_marker='[•]'
-sidebar_heading='Background ·'
+running_marker='◉'
+# The gap before the running count tells the sidebar heading from the session title, "Background build, ..."
+sidebar_heading='Background  '
 # Long enough for the last finished row to sit marked for a while
 linger_seconds=3
 # click_on measures text with ${#prefix}, which counts characters rather than bytes only in a UTF-8 locale
@@ -145,12 +146,15 @@ SH
     chmod +x "${project}/build.sh" "${project}/test.sh"
 }
 
+# OpenCode 2.5 loads a local plugin from the package root, as installed, so the build has to run first.
 # The sidebar footer holds the first-run "Getting started" card, which every fresh data folder shows
 write_cli_config() {
+    say "Building the plugin"
+    "${repository}/scripts/build.ts"
     cat > "${home}/.config/opencode/cli.json" <<JSON
 {
   "\$schema": "https://opencode.ai/v2/cli.json",
-  "plugins": ["${repository}/src", "-opencode.sidebar.footer"]
+  "plugins": ["${repository}", "-opencode.sidebar.footer"]
 }
 JSON
 }
