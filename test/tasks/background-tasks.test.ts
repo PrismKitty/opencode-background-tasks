@@ -6,6 +6,9 @@ import {
   assistantMessage,
   backgroundShell,
   backgroundSubagent,
+  codeModeForegroundSubagent,
+  codeModeShell,
+  codeModeSubagent,
   finishNotice,
   foregroundShell,
   foregroundSubagent,
@@ -33,6 +36,27 @@ describe('backgroundTasks', () => {
       userMessage(),
     ];
     assert.deepEqual(idsOf(backgroundTasks(messages, alwaysRunning)), ['sh_bg', 'ses_child']);
+  });
+  it('finds background shells and subagents launched through Code Mode execute calls', () => {
+    const messages = [
+      assistantMessage(codeModeSubagent('ses_code'), codeModeShell('sh_code'), codeModeForegroundSubagent('ses_fg')),
+    ];
+    const tasks = backgroundTasks(messages, alwaysRunning);
+    assert.deepEqual(idsOf(tasks), ['ses_code', 'sh_code']);
+    assert.deepEqual(
+      tasks.map((task) => task.label),
+      ['Probe something', 'sleep 40'],
+    );
+  });
+  it('keeps the agent, requested model and execute start time of a Code Mode subagent', () => {
+    const messages = [
+      assistantMessage(codeModeSubagent('ses_code', 'Research', { model: 'openrouter/meta/llama#high' })),
+    ];
+    const [task] = backgroundTasks(messages, alwaysRunning);
+    assert.deepEqual(
+      [task?.agent, task?.requestedModel, task?.startedAt],
+      ['explore', { providerID: 'openrouter', id: 'meta/llama' }, NOW - 21_000],
+    );
   });
   it('labels a shell by its first command line and a subagent by its description', () => {
     const messages = [assistantMessage(backgroundShell('sh', 'npm test \\\n  --watch'), backgroundSubagent('ses'))];

@@ -4,12 +4,14 @@ type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
 
 type ContentPart = AssistantMessage['content'][number];
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 export const NOW = 1_000_000;
 
 const toolPart = (
   name: string,
   input: Record<string, string | boolean>,
-  metadata: Record<string, string | number>,
+  metadata: Record<string, JsonValue>,
   completedAt = NOW - 10_000,
 ): ContentPart => ({
   type: 'tool',
@@ -73,6 +75,58 @@ export const backgroundSubagent = (
     'subagent',
     { agent: 'explore', description, background: true, ...extraInput },
     { status: 'running', sessionID },
+  );
+
+export const codeModeSubagent = (
+  sessionID: string,
+  description = 'Probe something',
+  extraInput: Record<string, string> = {},
+): ContentPart =>
+  toolPart(
+    'execute',
+    { code: 'await tools.subagent(...)' },
+    {
+      toolCalls: [
+        {
+          tool: 'subagent',
+          status: 'completed',
+          input: { agent: 'explore', description, background: true, ...extraInput },
+          metadata: { status: 'running', sessionID },
+        },
+      ],
+    },
+  );
+
+export const codeModeShell = (shellID: string, command = 'sleep 40'): ContentPart =>
+  toolPart(
+    'execute',
+    { code: 'await tools.shell(...)' },
+    {
+      toolCalls: [
+        {
+          tool: 'shell',
+          status: 'completed',
+          input: { command, background: true },
+          metadata: { status: 'running', shellID },
+        },
+      ],
+    },
+  );
+
+export const codeModeForegroundSubagent = (sessionID: string): ContentPart =>
+  toolPart(
+    'execute',
+    { code: 'await tools.subagent(...)' },
+    {
+      toolCalls: [
+        {
+          tool: 'subagent',
+          status: 'completed',
+          input: { agent: 'explore', description: 'Foreground' },
+          metadata: { status: 'completed', sessionID },
+        },
+      ],
+    },
   );
 
 export const foregroundShell = (command: string): ContentPart =>
