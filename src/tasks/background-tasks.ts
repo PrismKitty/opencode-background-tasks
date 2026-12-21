@@ -7,8 +7,6 @@ type TaskKind = 'shell' | 'subagent';
 
 type AssistantPart = Extract<SessionMessageInfo, { type: 'assistant' }>['content'][number];
 
-type ToolState = Extract<AssistantPart, { type: 'tool' }>['state'];
-
 interface TaskDescription {
   kind: TaskKind;
   agent: string | undefined;
@@ -64,31 +62,72 @@ const requestedModel = (input: Record<string, unknown>): ModelRef | undefined =>
   return { providerID: reference.providerID, id: reference.id };
 };
 
-const returnedWhileRunning = (state: ToolState): state is Extract<ToolState, { status: 'completed' }> =>
-  state.status === 'completed' && state.metadata?.status === 'running';
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const launchedTask = (part: AssistantPart): LaunchedTask | undefined => {
-  if (part.type !== 'tool' || !returnedWhileRunning(part.state)) {
+const launchedTaskFromCall = (
+  toolName: unknown,
+  input: unknown,
+  metadata: unknown,
+  startedAt: number,
+): LaunchedTask | undefined => {
+  if (typeof toolName !== 'string' || !isRecord(input) || !isRecord(metadata) || metadata.status !== 'running') {
     return undefined;
   }
-  const description = taskDescription(part.name, part.state.input);
+  const description = taskDescription(toolName, input);
   if (description === undefined) {
     return undefined;
   }
-  const id = textField(part.state.metadata ?? {}, LAUNCH_ID_KEYS[description.kind]);
+  const id = textField(metadata, LAUNCH_ID_KEYS[description.kind]);
   if (id === undefined) {
     return undefined;
   }
   return {
     ...description,
     id,
-    requestedModel: requestedModel(part.state.input),
-    startedAt: part.time.ran ?? part.time.created,
+    requestedModel: requestedModel(input),
+    startedAt,
   };
 };
 
+const launchedTask = (part: AssistantPart): LaunchedTask | undefined => {
+  if (part.type !== 'tool' || part.state.status !== 'completed') {
+    return undefined;
+  }
+  return launchedTaskFromCall(part.name, part.state.input, part.state.metadata, part.time.ran ?? part.time.created);
+};
+
+/**
+ * Code Mode runs tools inside one `execute` call. Its individual calls live in
+ * `state.metadata.toolCalls`, with the same input and task metadata as a direct
+ * tool part, but no timestamps of their own.
+ */
+const launchedTasksInExecute = (part: AssistantPart): LaunchedTask[] => {
+  if (part.type !== 'tool' || part.name !== 'execute' || part.state.status !== 'completed') {
+    return [];
+  }
+  const metadata = part.state.metadata;
+  if (!isRecord(metadata) || !Array.isArray(metadata.toolCalls)) {
+    return [];
+  }
+  const startedAt = part.time.ran ?? part.time.created;
+  return metadata.toolCalls.flatMap((call) => {
+    if (!isRecord(call)) {
+      return [];
+    }
+    const task = launchedTaskFromCall(call.tool, call.input, call.metadata, startedAt);
+    return task === undefined ? [] : [task];
+  });
+};
+
 const launchedTasksIn = (message: SessionMessageInfo): LaunchedTask[] =>
-  message.type === 'assistant' ? message.content.flatMap((part) => launchedTask(part) ?? []) : [];
+  message.type === 'assistant'
+    ? message.content.flatMap((part) => {
+        const nested = launchedTasksInExecute(part);
+        const direct = launchedTask(part);
+        return direct === undefined ? nested : [direct, ...nested];
+      })
+    : [];
 
 const noticedTaskID = (metadata: Record<string, unknown>): string | undefined => {
   const kind = taskKind(metadata.source);
