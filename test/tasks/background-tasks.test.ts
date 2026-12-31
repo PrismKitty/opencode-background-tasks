@@ -20,6 +20,14 @@ const noLiveRecord = () => undefined;
 
 const idsOf = (tasks: readonly { id: string }[]): string[] => tasks.map((task) => task.id);
 
+const subagentStartedAt = (sessionID: string, description: string, startedAt: number) => {
+  const part = backgroundSubagent(sessionID, description) as Extract<
+    ReturnType<typeof backgroundSubagent>,
+    { type: 'tool' }
+  >;
+  return { ...part, time: { ...part.time, ran: startedAt, created: startedAt - 1_000 } };
+};
+
 describe('backgroundTasks', () => {
   it('counts only shell and subagent calls that returned while still running', () => {
     const messages = [
@@ -103,6 +111,36 @@ describe('backgroundTasks', () => {
     assert.equal(backgroundTasks(messages, alwaysRunning)[0]?.state, 'succeeded');
     const finishedLive = () => ({ state: 'failed' as const, finishedAt: NOW - 500 });
     assert.equal(backgroundTasks(messages, finishedLive)[0]?.state, 'failed');
+  });
+  it('keeps only the latest resumed subagent launch and does not apply an old notice to it', () => {
+    const messages = [
+      assistantMessage(subagentStartedAt('ses_resume', 'First run', NOW - 20_000)),
+      finishNotice({ source: 'subagent', childID: 'ses_resume', state: 'completed' }, NOW - 15_000),
+      assistantMessage(subagentStartedAt('ses_resume', 'Second run', NOW - 2_000)),
+    ];
+    const tasks = backgroundTasks(messages, alwaysRunning);
+    assert.deepEqual(
+      tasks.map((task) => [task.label, task.startedAt, task.state]),
+      [['Second run', NOW - 2_000, 'running']],
+    );
+    assert.deepEqual(idsOf(visibleTasks(tasks, NOW)), ['ses_resume']);
+  });
+  it('does not use an old subagent notice when the resumed launch has no live record', () => {
+    const messages = [
+      assistantMessage(subagentStartedAt('ses_resume', 'First run', NOW - 20_000)),
+      finishNotice({ source: 'subagent', childID: 'ses_resume', state: 'completed' }, NOW - 5_000),
+      assistantMessage(subagentStartedAt('ses_resume', 'Second run', NOW - 2_000)),
+    ];
+    assert.deepEqual(backgroundTasks(messages, noLiveRecord), []);
+  });
+  it('uses the newest applicable subagent notice even when an older notice is later in traversal', () => {
+    const messages = [
+      assistantMessage(subagentStartedAt('ses_resume', 'First run', NOW - 20_000)),
+      assistantMessage(subagentStartedAt('ses_resume', 'Second run', NOW - 2_000)),
+      finishNotice({ source: 'subagent', childID: 'ses_resume', state: 'failed' }, NOW - 1_000),
+      finishNotice({ source: 'subagent', childID: 'ses_resume', state: 'completed' }, NOW - 5_000),
+    ];
+    assert.equal(backgroundTasks(messages, alwaysRunning)[0]?.state, 'failed');
   });
   it('keeps a task however long ago it finished', () => {
     const messages = [assistantMessage(backgroundShell('sh_old'))];
