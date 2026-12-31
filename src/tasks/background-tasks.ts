@@ -90,24 +90,26 @@ const launchedTask = (part: AssistantPart): LaunchedTask | undefined => {
 const launchedTasksIn = (message: SessionMessageInfo): LaunchedTask[] =>
   message.type === 'assistant' ? message.content.flatMap((part) => launchedTask(part) ?? []) : [];
 
-const noticedTaskID = (metadata: Record<string, unknown>): string | undefined => {
-  const kind = taskKind(metadata.source);
-  return kind === undefined ? undefined : textField(metadata, FINISH_NOTICE_ID_KEYS[kind]);
-};
-
 const isSuccessNotice = (metadata: Record<string, unknown>): boolean =>
   metadata.state === 'completed' && (metadata.exit === undefined || metadata.exit === 0);
 
-const finishNoticeEntries = (message: SessionMessageInfo): [string, TaskStatus][] => {
+interface FinishNotice {
+  kind: TaskKind;
+  id: string;
+  status: Exclude<TaskStatus, { state: 'running' }>;
+}
+
+const finishNoticeEntries = (message: SessionMessageInfo): FinishNotice[] => {
   if (message.type !== 'synthetic' || message.metadata === undefined) {
     return [];
   }
-  const id = noticedTaskID(message.metadata);
-  if (id === undefined) {
+  const kind = taskKind(message.metadata.source);
+  const id = kind === undefined ? undefined : textField(message.metadata, FINISH_NOTICE_ID_KEYS[kind]);
+  if (kind === undefined || id === undefined) {
     return [];
   }
   const state = isSuccessNotice(message.metadata) ? 'succeeded' : 'failed';
-  return [[id, { state, finishedAt: message.time.created }]];
+  return [{ kind, id, status: { state, finishedAt: message.time.created } }];
 };
 
 /**
@@ -128,9 +130,32 @@ export const backgroundTasks = (
   messages: readonly SessionMessageInfo[],
   liveStatus: LiveStatusLookup,
 ): BackgroundTask[] => {
-  const notices = new Map(messages.flatMap(finishNoticeEntries));
-  return messages.flatMap(launchedTasksIn).flatMap((task) => {
-    const status = resolvedStatus(liveStatus(task), notices.get(task.id));
+  const notices = new Map<string, FinishNotice>();
+  for (const message of messages) {
+    for (const notice of finishNoticeEntries(message)) {
+      const key = `${notice.kind}:${notice.id}`;
+      const current = notices.get(key);
+      if (notice.kind === 'shell' || current === undefined || notice.status.finishedAt >= current.status.finishedAt) {
+        notices.set(key, notice);
+      }
+    }
+  }
+  const launches = messages.flatMap(launchedTasksIn);
+  const latestSubagentLaunches = new Map<string, { index: number; startedAt: number }>();
+  launches.forEach((task, index) => {
+    if (task.kind !== 'subagent') return;
+    const previous = latestSubagentLaunches.get(task.id);
+    if (previous === undefined || task.startedAt >= previous.startedAt) {
+      latestSubagentLaunches.set(task.id, { index, startedAt: task.startedAt });
+    }
+  });
+  return launches.flatMap((task, index) => {
+    if (task.kind === 'subagent' && latestSubagentLaunches.get(task.id)?.index !== index) return [];
+    const notice = notices.get(`${task.kind}:${task.id}`)?.status;
+    // A reused child ID can leave a stale notice that predates the selected launch.
+    const applicableNotice =
+      task.kind === 'subagent' && notice !== undefined && notice.finishedAt < task.startedAt ? undefined : notice;
+    const status = resolvedStatus(liveStatus(task), applicableNotice);
     return status === undefined ? [] : [{ ...task, ...status }];
   });
 };
